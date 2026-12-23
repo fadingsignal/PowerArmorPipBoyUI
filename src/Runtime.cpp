@@ -106,6 +106,12 @@ std::optional<HookAddresses> ResolveHookAddresses(const REL::Version& a_runtime)
 		case Profiles::CallKind::kHolotape:
 			addresses.pipboyLoadHolotapeCalls.push_back(address);
 			break;
+		case Profiles::CallKind::kWeaponCull:
+			addresses.weaponCullCall = address;
+			break;
+		case Profiles::CallKind::kWeaponUncull:
+			addresses.weaponUncullCall = address;
+			break;
 		}
 	}
 	if (openCalls.size() != 2) {
@@ -148,6 +154,9 @@ std::optional<HookAddresses> ResolveHookAddresses(const REL::Version& a_runtime)
 			break;
 		case Profiles::VtableKind::kHUDFrame:
 			rain.hudFrame = hook;
+			break;
+		case Profiles::VtableKind::kPlayerAnimation:
+			addresses.playerAnimation = hook;
 			break;
 		}
 	}

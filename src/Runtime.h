@@ -16,6 +16,8 @@ namespace PowerArmorPipBoyUI::Runtime
 		std::uintptr_t companionUseItemCall;
 		std::vector<std::uintptr_t> pipboyCloseCalls;
 		std::vector<std::uintptr_t> pipboyLoadHolotapeCalls;
+		std::uintptr_t weaponCullCall;
+		std::uintptr_t weaponUncullCall;
 		struct VtableHook
 		{
 			std::uintptr_t address;
@@ -25,6 +27,7 @@ namespace PowerArmorPipBoyUI::Runtime
 		VtableHook inputShouldHandle;
 		VtableHook inputButton;
 		VtableHook firstPersonUpdate;
+		VtableHook playerAnimation;
 		struct PipboyActiveSetter
 		{
 			using ABI = Profiles::ActiveSetterABI;

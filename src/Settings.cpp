@@ -19,6 +19,7 @@ namespace PowerArmorPipBoyUI::Settings
 			bool forcePowerArmorPipboy = true;
 			bool powerArmorAudio = true;
 			bool keepPipboyLightOn = true;
+			bool keepWeaponVisible = true;
 			bool rainOverlayOutsidePowerArmor = false;
 			bool usePipboyEffectColor = false;
 			bool enableDebugLogging = false;
@@ -32,6 +33,7 @@ namespace PowerArmorPipBoyUI::Settings
 			kRainOverlayOutsidePowerArmor = 1U << 3U,
 			kUsePipboyEffectColor = 1U << 4U,
 			kEnableDebugLogging = 1U << 5U,
+			kKeepWeaponVisible = 1U << 6U,
 		};
 
 		[[nodiscard]] constexpr std::uint32_t EncodeConfig(const Config& a_config) noexcept
@@ -39,6 +41,7 @@ namespace PowerArmorPipBoyUI::Settings
 			return (a_config.forcePowerArmorPipboy ? kForcePowerArmorPipboy : 0U) |
 			       (a_config.powerArmorAudio ? kPowerArmorAudio : 0U) |
 			       (a_config.keepPipboyLightOn ? kKeepPipboyLightOn : 0U) |
+			       (a_config.keepWeaponVisible ? kKeepWeaponVisible : 0U) |
 			       (a_config.rainOverlayOutsidePowerArmor ? kRainOverlayOutsidePowerArmor : 0U) |
 			       (a_config.usePipboyEffectColor ? kUsePipboyEffectColor : 0U) |
 			       (a_config.enableDebugLogging ? kEnableDebugLogging : 0U);
@@ -124,6 +127,7 @@ namespace PowerArmorPipBoyUI::Settings
 				ini.GetBoolValue("General", "bForcePowerArmorPipboy", true);
 			loaded.powerArmorAudio = ini.GetBoolValue("General", "bPowerArmorAudio", true);
 			loaded.keepPipboyLightOn = ini.GetBoolValue("General", "bKeepPipboyLightOn", true);
+			loaded.keepWeaponVisible = ini.GetBoolValue("General", "bKeepWeaponVisible", true);
 			loaded.rainOverlayOutsidePowerArmor =
 				ini.GetBoolValue("General", "bRainOverlayOutsidePowerArmor", false);
 			loaded.usePipboyEffectColor =
@@ -240,10 +244,11 @@ namespace PowerArmorPipBoyUI::Settings
 
 			if (config.enableDebugLogging && (firstLoad || previousBits != configBits)) {
 				DiagnosticLog(
-					"Loaded settings: bForcePowerArmorPipboy={} bPowerArmorAudio={} bKeepPipboyLightOn={} bRainOverlayOutsidePowerArmor={} bUsePipboyEffectColor={} bEnableDebugLogging={} ({})",
+					"Loaded settings: bForcePowerArmorPipboy={} bPowerArmorAudio={} bKeepPipboyLightOn={} bKeepWeaponVisible={} bRainOverlayOutsidePowerArmor={} bUsePipboyEffectColor={} bEnableDebugLogging={} ({})",
 					config.forcePowerArmorPipboy,
 					config.powerArmorAudio,
 					config.keepPipboyLightOn,
+					config.keepWeaponVisible,
 					config.rainOverlayOutsidePowerArmor,
 					config.usePipboyEffectColor,
 					config.enableDebugLogging,
@@ -314,6 +319,11 @@ namespace PowerArmorPipBoyUI::Settings
 	bool KeepPipboyLightOn() noexcept
 	{
 		return (g_configBits.load(std::memory_order_acquire) & kKeepPipboyLightOn) != 0;
+	}
+
+	bool KeepWeaponVisible() noexcept
+	{
+		return (g_configBits.load(std::memory_order_acquire) & kKeepWeaponVisible) != 0;
 	}
 
 	bool RainOverlayOutsidePowerArmor() noexcept
