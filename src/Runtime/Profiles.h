@@ -21,7 +21,9 @@ enum class CallKind
 	kClosed,
 	kOpen,
 	kClose,
-	kHolotape
+	kHolotape,
+	kWeaponCull,
+	kWeaponUncull
 };
 
 struct CallSite
@@ -40,7 +42,8 @@ enum class VtableKind
 	kInputShouldHandle,
 	kInputButton,
 	kFirstPersonUpdate,
-	kHUDFrame
+	kHUDFrame,
+	kPlayerAnimation
 };
 
 struct VtableSite
@@ -128,6 +131,8 @@ inline constexpr std::array kOG163Calls{
 	CallSite{CallKind::kClose, 301794, 0x105, 273927, "PlayPipboyCloseAnim caller 6"},
 	CallSite{CallKind::kHolotape, 634650, 0x9E, 477096, "animated holotape load caller 1"},
 	CallSite{CallKind::kHolotape, 1411297, 0x1BD, 477096, "animated holotape load caller 2"},
+	CallSite{CallKind::kWeaponCull, 1477369, 0xA1, 397172, "Pip-Boy opened (hide weapon)"},
+	CallSite{CallKind::kWeaponUncull, 731410, 0xE3, 397172, "ClosedownPipboy (restore weapon)"},
 };
 
 inline constexpr std::array kAE221Calls{
@@ -172,6 +177,8 @@ inline constexpr std::array kAE221Calls{
 	CallSite{CallKind::kHolotape, 2224162, 0x147, 2225446, "animated holotape load caller 1"},
 	CallSite{CallKind::kHolotape, 2224169, 0x9E, 2225446, "animated holotape load caller 2"},
 	CallSite{CallKind::kHolotape, 2234886, 0x1B3, 2225446, "animated holotape load caller 3"},
+	CallSite{CallKind::kWeaponCull, 2225479, 0xA7, 2232535, "Pip-Boy opened (hide weapon)"},
+	CallSite{CallKind::kWeaponUncull, 2225480, 0x11F, 2232535, "ClosedownPipboy (restore weapon)"},
 };
 
 inline constexpr std::array kOG163Vtables{
@@ -180,6 +187,8 @@ inline constexpr std::array kOG163Vtables{
 	VtableSite{VtableKind::kInputButton, 85678, 8, 75248, "PipboyMenu OnButtonEvent"},
 	VtableSite{VtableKind::kFirstPersonUpdate, 246953, 0x0B, 1392051, "FirstPersonState Update"},
 	VtableSite{VtableKind::kHUDFrame, 585176, 4, 494688, "HUDMenu AdvanceMovie"},
+	VtableSite{VtableKind::kPlayerAnimation, 1400465, 0x9F, 740864,
+               "PlayerCharacter UpdateAnimation"},
 };
 
 inline constexpr std::array kAE221Vtables{
@@ -188,6 +197,8 @@ inline constexpr std::array kAE221Vtables{
 	VtableSite{VtableKind::kInputButton, 85678, 8, 2224189, "PipboyMenu OnButtonEvent"},
 	VtableSite{VtableKind::kFirstPersonUpdate, 246953, 0x0B, 2248260, "FirstPersonState Update"},
 	VtableSite{VtableKind::kHUDFrame, 585176, 4, 2248853, "HUDMenu AdvanceMovie"},
+	VtableSite{VtableKind::kPlayerAnimation, 1400465, 0x9F, 2233005,
+               "PlayerCharacter UpdateAnimation"},
 };
 
 inline constexpr std::array<std::uint8_t, 21> kOG163SetupPrefix{
@@ -223,9 +234,9 @@ inline constexpr std::array kProfiles{&kOG163, &kAE221, &kAE240};
 // installer callback without its required address or original function.
 [[nodiscard]] constexpr bool Complete(const Profile& a_profile)
 {
-	std::array<unsigned, 8> callCounts{};
-	std::array<std::uint64_t, 8> callTargets{};
-	std::array<unsigned, 5> vtableCounts{};
+	std::array<unsigned, 10> callCounts{};
+	std::array<std::uint64_t, 10> callTargets{};
+	std::array<unsigned, 6> vtableCounts{};
 	unsigned setupCount = 0;
 	for (const auto& site : a_profile.calls) {
 		const auto kind = static_cast<std::size_t>(site.kind);
@@ -255,6 +266,14 @@ inline constexpr std::array kProfiles{&kOG163, &kAE221, &kAE240};
 		if (callTargets[kind] != a_profile.functions.actorInPowerArmor) {
 			return false;
 		}
+	}
+	// The engine counts cull requests, so the hide and restore hooks must be
+	// installed as exactly one balanced pair sharing one original function.
+	constexpr auto cull = static_cast<std::size_t>(CallKind::kWeaponCull);
+	constexpr auto uncull = static_cast<std::size_t>(CallKind::kWeaponUncull);
+	if (callCounts[cull] != 1 || callCounts[uncull] != 1 ||
+	    callTargets[cull] != callTargets[uncull]) {
+		return false;
 	}
 	for (const auto& site : a_profile.vtables) {
 		const auto kind = static_cast<std::size_t>(site.kind);

@@ -6,6 +6,12 @@ namespace PowerArmorPipBoyUI::Presentation
 	bool UsePowerArmorPipboyAudio(const RE::Actor& a_actor);
 	bool UsePowerArmorPipboyLight(const RE::Actor& a_actor);
 
+	bool SetWeaponCulledForPipboy(
+		RE::AIProcess* a_process,
+		const RE::Actor& a_actor,
+		bool a_cull,
+		RE::WEAPON_CULL_TYPE a_type);
+
 	void OpenPipboyWithoutWristAnimation(
 		RE::PipboyManager* a_manager,
 		const RE::BSFixedString& a_menuName);
@@ -27,6 +33,9 @@ namespace PowerArmorPipBoyUI::Presentation
 	void UpdateFirstPersonCameraForForcedPresentation(
 		RE::TESCameraState* a_state,
 		RE::BSTSmartPointer<RE::TESCameraState>& a_nextState);
+	void UpdatePlayerAnimationForForcedPresentation(
+		RE::PlayerCharacter* a_player,
+		float a_delta);
 	void AdvancePipboyMenuForTerminalReturn(
 		RE::IMenu* a_menu,
 		float a_timeDelta,

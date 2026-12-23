@@ -52,6 +52,7 @@ disable it. The supplied INI currently contains:
 bForcePowerArmorPipboy=1
 bPowerArmorAudio=1
 bKeepPipboyLightOn=1
+bKeepWeaponVisible=1
 bRainOverlayOutsidePowerArmor=1
 bUsePipboyEffectColor=1
 bEnableDebugLogging=0
@@ -60,6 +61,8 @@ bEnableDebugLogging=0
 - `bForcePowerArmorPipboy` enables the fullscreen Pip-Boy outside power armor.
 - `bPowerArmorAudio` uses the power-armor open and close sounds.
 - `bKeepPipboyLightOn` preserves the Pip-Boy light while the menu is open.
+- `bKeepWeaponVisible` keeps the equipped weapon visible while the fullscreen
+  Pip-Boy is open outside power armor. The base game hides it.
 - `bRainOverlayOutsidePowerArmor` enables the vanilla rain-on-glass effect
   outside power armor.
 - `bUsePipboyEffectColor` uses the player's Pip-Boy color instead of the fixed

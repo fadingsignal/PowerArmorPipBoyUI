@@ -10,6 +10,11 @@ namespace PowerArmorPipBoyUI::Hooks
 	{
 		using ActorInPowerArmor_t = bool (*)(const RE::Actor&);
 		using OnPipboyClosed_t = void (*)(RE::PipboyManager*);
+		using SetWeaponBonesCulled_t = bool (*)(
+			RE::AIProcess*,
+			const RE::Actor&,
+			bool,
+			RE::WEAPON_CULL_TYPE);
 		using SetPipboyActiveOG_t = bool (*)(
 			RE::BSTValueEventSource<RE::IsPipboyActiveEvent>*,
 			const bool*);
@@ -23,6 +28,7 @@ namespace PowerArmorPipBoyUI::Hooks
 		using FirstPersonStateUpdate_t = void (*)(
 			RE::TESCameraState*,
 			RE::BSTSmartPointer<RE::TESCameraState>&);
+		using PlayerUpdateAnimation_t = void (*)(RE::PlayerCharacter*, float);
 		using PipboyMenuAdvanceMovie_t = void (*)(RE::IMenu*, float, std::uint64_t);
 		using GetPowerArmorHUDRainModifier_t = RE::TESImageSpaceModifier* (*)();
 		using ReferenceIsInterior_t = bool (*)(const RE::TESObjectREFR*);
@@ -33,11 +39,13 @@ namespace PowerArmorPipBoyUI::Hooks
 
 		ActorInPowerArmor_t g_actorInPowerArmor = nullptr;
 		OnPipboyClosed_t g_onPipboyClosed = nullptr;
+		SetWeaponBonesCulled_t g_setWeaponBonesCulled = nullptr;
 		SetPipboyActiveOG_t g_setPipboyActiveOG = nullptr;
 		SetPipboyActiveAE_t g_setPipboyActiveAE = nullptr;
 		PipboyMenuShouldHandleEvent_t g_pipboyMenuShouldHandleEvent = nullptr;
 		PipboyMenuOnButtonEvent_t g_pipboyMenuOnButtonEvent = nullptr;
 		FirstPersonStateUpdate_t g_firstPersonStateUpdate = nullptr;
+		PlayerUpdateAnimation_t g_playerUpdateAnimation = nullptr;
 		PipboyMenuAdvanceMovie_t g_pipboyMenuAdvanceMovie = nullptr;
 		PipboyMenuAdvanceMovie_t g_hudMenuAdvanceMovie = nullptr;
 		GetPowerArmorHUDRainModifier_t g_getPowerArmorHUDRainModifier = nullptr;
@@ -113,6 +121,15 @@ namespace PowerArmorPipBoyUI::Hooks
 			}
 		}
 
+		// Validation guarantees that both sites call the same original function.
+		g_setWeaponBonesCulled = reinterpret_cast<SetWeaponBonesCulled_t>(
+			trampoline.write_call<5>(
+				a_addresses.weaponCullCall,
+				Presentation::SetWeaponCulledForPipboy));
+		trampoline.write_call<5>(
+			a_addresses.weaponUncullCall,
+			Presentation::SetWeaponCulledForPipboy);
+
 		REL::Relocation<std::uintptr_t> pipboyMenuInputVtable{
 			a_addresses.inputShouldHandle.address
 		};
@@ -134,6 +151,12 @@ namespace PowerArmorPipBoyUI::Hooks
 				a_addresses.firstPersonUpdate.slot,
 				Presentation::UpdateFirstPersonCameraForForcedPresentation));
 
+		REL::Relocation<std::uintptr_t> playerVtable{ a_addresses.playerAnimation.address };
+		g_playerUpdateAnimation = reinterpret_cast<PlayerUpdateAnimation_t>(
+			playerVtable.write_vfunc(
+				a_addresses.playerAnimation.slot,
+				Presentation::UpdatePlayerAnimationForForcedPresentation));
+
 		// CommonLib's primary PipboyMenu vtable ID is Address Library-backed for
 		// every supported runtime. AdvanceMovie provides a genuine menu/render frame
 		// boundary without adding another executable call-site address.
@@ -152,7 +175,7 @@ namespace PowerArmorPipBoyUI::Hooks
 		}
 
 		REX::INFO(
-			"Installed {} presentation hooks, 2 no-animation open overrides, {} no-animation holotape overrides, {} close overrides, {} authoritative close cleanup hooks, the forced-close input fallback, the first-person camera freeze, the PipboyMenu frame handoff, and rain={}",
+			"Installed {} presentation hooks, 2 no-animation open overrides, {} no-animation holotape overrides, {} close overrides, {} authoritative close cleanup hooks, the forced-close input fallback, the first-person camera and player animation freeze, the PipboyMenu frame handoff, the weapon visibility override, and rain={}",
 			a_addresses.presentation.size(),
 			a_addresses.pipboyLoadHolotapeCalls.size(),
 			a_addresses.pipboyCloseCalls.size(),
@@ -168,6 +191,15 @@ namespace PowerArmorPipBoyUI::Hooks
 	void OnPipboyClosed(RE::PipboyManager* a_manager)
 	{
 		g_onPipboyClosed(a_manager);
+	}
+
+	bool SetWeaponBonesCulled(
+		RE::AIProcess* a_process,
+		const RE::Actor& a_actor,
+		const bool a_cull,
+		const RE::WEAPON_CULL_TYPE a_type)
+	{
+		return g_setWeaponBonesCulled(a_process, a_actor, a_cull, a_type);
 	}
 
 	bool SetPipboyActive(RE::PipboyManager* a_manager, const bool a_active)
@@ -204,6 +236,11 @@ namespace PowerArmorPipBoyUI::Hooks
 		RE::BSTSmartPointer<RE::TESCameraState>& a_nextState)
 	{
 		g_firstPersonStateUpdate(a_state, a_nextState);
+	}
+
+	void PlayerUpdateAnimation(RE::PlayerCharacter* a_player, const float a_delta)
+	{
+		g_playerUpdateAnimation(a_player, a_delta);
 	}
 
 	void PipboyMenuAdvanceMovie(

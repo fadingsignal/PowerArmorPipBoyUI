@@ -12,6 +12,10 @@ namespace PowerArmorPipBoyUI::Presentation
 {
 	namespace
 	{
+		// Records that this Pip-Boy open skipped the engine's counted weapon cull.
+		// It outlives SessionState, which load boundaries can reset before closedown.
+		std::atomic_bool g_skippedWeaponCull = false;
+
 		void ResetForcedPresentation(const std::string_view a_reason)
 		{
 			TerminalHandoff::Reset();
@@ -75,6 +79,29 @@ namespace PowerArmorPipBoyUI::Presentation
 	{
 		return Hooks::ActorInPowerArmor(a_actor) ||
 		       (Settings::KeepPipboyLightOn() && SessionState::IsForced());
+	}
+
+	bool SetWeaponCulledForPipboy(
+		RE::AIProcess* a_process,
+		const RE::Actor& a_actor,
+		const bool a_cull,
+		const RE::WEAPON_CULL_TYPE a_type)
+	{
+		// Vanilla hides the weapon so it cannot clip into the wrist Pip-Boy. The
+		// engine counts these requests: skip both halves of a pair or neither, even
+		// if the INI setting or forced state changes while the menu is open.
+		if (a_cull) {
+			const bool skip = SessionState::IsForced() && Settings::KeepWeaponVisible();
+			g_skippedWeaponCull.store(skip, std::memory_order_relaxed);
+			if (skip) {
+				DiagnosticLog("Kept the weapon visible for the forced Pip-Boy session");
+				return false;
+			}
+		} else if (g_skippedWeaponCull.exchange(false, std::memory_order_relaxed)) {
+			return false;
+		}
+
+		return Hooks::SetWeaponBonesCulled(a_process, a_actor, a_cull, a_type);
 	}
 
 	bool ShouldHandleForcedPipboyClose(
@@ -170,6 +197,20 @@ namespace PowerArmorPipBoyUI::Presentation
 		}
 
 		Hooks::FirstPersonStateUpdate(a_state, a_nextState);
+	}
+
+	void UpdatePlayerAnimationForForcedPresentation(
+		RE::PlayerCharacter* a_player,
+		const float a_delta)
+	{
+		// PipboyManager keeps advancing the player's graph while the menu pauses the
+		// game, because the wrist presentation animates the arm. Without that raise
+		// animation the interrupted motion (such as a run cycle) would keep playing.
+		// Hold the pose with a zero step so the graph can still process events. Leave
+		// unpaused menus alone: there the player can still be moving.
+		const auto* ui = RE::UI::GetSingleton();
+		const bool holdPose = SessionState::IsForced() && ui && ui->menuMode != 0;
+		Hooks::PlayerUpdateAnimation(a_player, holdPose ? 0.0F : a_delta);
 	}
 
 	void AdvancePipboyMenuForTerminalReturn(
